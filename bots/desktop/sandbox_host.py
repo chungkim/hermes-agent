@@ -138,10 +138,15 @@ def browser_profile_dir(env: Any) -> str:
     return f"{desktop_home(env).rstrip('/')}/.hermes/bot-desktop/browser-profile"
 
 
+# Google Chrome first: it is the browser a human can sign into Google with (Chrome for Testing, Playwright's
+# bundle, gets "this browser may not be secure" and has no Chrome sign-in). Playwright's Chromium is the
+# fallback for images without Chrome.
+_SANDBOX_CHROME_NAMES = ("google-chrome-stable", "google-chrome")
 # Playwright's Chromium folder is per arch: chrome-linux64 (x64), chrome-linux-arm64 (arm64), chrome-linux
 # (older builds). One glob covers them all, the same one docker/sandbox-desktop-smoke.sh checks the image with.
 _CHROMIUM_PROBE = (
-    'for d in "${PLAYWRIGHT_BROWSERS_PATH:-}" /opt/playwright "$HOME/.cache/ms-playwright"; do'
+    "for b in " + " ".join(_SANDBOX_CHROME_NAMES) + '; do c=$(command -v "$b") && { printf %s "$c"; exit 0; }; done;'
+    ' for d in "${PLAYWRIGHT_BROWSERS_PATH:-}" /opt/playwright "$HOME/.cache/ms-playwright"; do'
     ' [ -n "$d" ] || continue;'
     ' for c in "$d"/chromium-*/chrome-linux*/chrome; do'
     ' [ -x "$c" ] && { printf %s "$c"; exit 0; }; done; done; exit 1'
@@ -149,8 +154,10 @@ _CHROMIUM_PROBE = (
 
 
 def chromium_executable(env: Any) -> Optional[str]:
-    """Path of the Playwright Chromium the agent's browser uses inside ``env`` (the dock's Browser icon must run
-    the same binary), or None when the image has none. Cached on the env."""
+    """THE browser of the screen inside ``env``: Google Chrome when the image has it on PATH, else the
+    Playwright Chromium; None when there is neither. The dock's Browser icon and the agent's browser
+    (``browser.session_sandbox``) both run this one binary (one ``--user-data-dir``, two binaries = Chromium's
+    singleton forwarding one into the other). Cached on the env."""
     cached = getattr(env, "_bd_chromium", "unset")
     if cached != "unset":
         return cached
