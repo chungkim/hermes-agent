@@ -38,6 +38,7 @@ from hermes_cli.web_routers._common import (
     CORRUPT_STORE_DETAIL, corrupt_store_as_status, corrupt_store_status, log as _log, destructive_profile, http_failure,
     is_transient_store_error,
 )
+from hermes_cli.web_routers.session_lineage_identity import apply_canonical_lineage_identity
 from persistence.conversation.messages import TranscriptCursor, TranscriptRead, TranscriptView
 from persistence.conversation.sessions import SessionCountQuery, SessionOrder, SessionQuery, SessionWindow
 from persistence.core.errors import AuthorityRefusal, CorruptStoreError, PersistenceError, SearchIndexCorrupt, StoreReplaced
@@ -829,6 +830,9 @@ async def get_session_detail(session_id: str, profile: Optional[str] = None, req
         # clients resolve them to whichever gateway happened to be active.
         session["profile"] = _serving_profile(profile)
         session["is_default_profile"] = session["profile"] == "default"
+        # A tab keyed by a Bot Chat's compression tip reads the lineage's canonical title, as the
+        # canonical local dial does by mapping the segment to its owner.
+        apply_canonical_lineage_identity(store, session)
         # Single-row delta refreshes need the same live-turn signal as projects.tree
         # so mid-turn deltas keep a separate-process turn in Working and end-of-turn
         # deltas clear it immediately instead of falling back to the 300s is_active window.
